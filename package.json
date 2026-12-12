@@ -5,7 +5,6 @@
   "main": "index.js",
   "license": "MIT",
   "scripts": {
-    "postinstall": "node scripts/patch-selfbot.js",
     "start": "node index.js"
   },
   "dependencies": {
