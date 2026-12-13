@@ -1,27 +1,21 @@
-"use strict";
+  if (message.content.toLowerCase() === '!on') {
+      if (!process.env.DISCORD_TOKEN_2) return message.reply('❌ Токен второго аккаунта не задан.');
+      if (!config.voiceChannelId) return message.reply('❌ Голосовой канал не указан.');
 
-// ==========================================
-// 1. ЗАГЛУШКА ДЛЯ RENDER (Чтобы не было ошибки Timed Out)
-// ==========================================
-const express = require('express');
-const app = express();
-const port = process.env.PORT || 10000;
+      // ПРОВЕРКА: если Эгоист уже сидит в канале, не пытаемся зайти снова
+      const existingConnection = getVoiceConnection(secondClient.guilds.cache.first()?.id);
+      if (existingConnection) {
+          return message.reply('ℹ️ Эгоист уже находится в канале.');
+      }
 
-app.get('/', (req, res) => {
-    res.send('Bots are running 24/7');
-});
+      const ch = await secondClient.channels.fetch(config.voiceChannelId).catch(() => null);
+      if (!ch) return message.reply('❌ Ошибка: Эгоист не видит этот канал. Проверь, что он на сервере.');
 
-app.listen(port, '0.0.0.0', () => {
-    console.log(`[WEB] Сервер-заглушка запущен на порту ${port}`);
-});
-
-// ==========================================
-// 2. ЗАПУСК ГЛАВНОГО АККАУНТА (ИЧИГО)
-// ==========================================
-require("./ichigo.js"); 
-
-// ==========================================
-// 3. ЗАПУСК ВТОРОГО АККАУНТА (ЭГОИСТА)
-// ==========================================
-const { startEgoist } = require("./bot.js");
-startEgoist();
+      joinVoiceChannel({
+          channelId: ch.id,
+          guildId: ch.guild.id,
+          adapterCreator: ch.guild.voiceAdapterCreator,
+          selfDeaf: true,
+      });
+      message.reply('✅ Эгоист зашел в канал.');
+  }
