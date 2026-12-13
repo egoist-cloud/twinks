@@ -1,7 +1,7 @@
 "use strict";
 
 // ==========================================
-// 1. ЗАГЛУШКА ДЛЯ RENDER
+// 1. ЗАГЛУШКА ДЛЯ RENDER (Чтобы не было Timed Out)
 // ==========================================
 const express = require('express');
 const app = express();
@@ -10,7 +10,7 @@ app.get('/', (req, res) => res.send('Bot is running 24/7'));
 app.listen(port, '0.0.0.0', () => console.log(`[WEB] Порт ${port} открыт`));
 
 // ==========================================
-// 2. БИБЛИОТЕКИ
+// 2. ПОДКЛЮЧЕНИЕ БИБЛИОТЕК
 // ==========================================
 const { config, validate } = require("./config");
 validate();
@@ -73,8 +73,8 @@ if (process.env.DISCORD_TOKEN_2) {
 // 5. ОБРАБОТКА КОМАНД В ЛС
 // ==========================================
 const MY_ID = '1113899288192356402'; 
-const SERVER_ID = 'ID_СЕРВЕРА'; // <--- ЗАМЕНИ НА ID СЕРВЕРА (cs2red.ru)
-const VOICE_ID = '1581434221245767850';
+const SERVER_ID = '762767033943064607'; 
+const VOICE_ID = '1581434221245767850'; 
 
 client.on('messageCreate', async (message) => {
   if (!message.channel || message.channel.type !== 'DM') return;
@@ -86,7 +86,6 @@ client.on('messageCreate', async (message) => {
       if (!process.env.DISCORD_TOKEN_2) return message.reply('❌ Токен второго аккаунта не задан.');
 
       try {
-          // Пытаемся зайти напрямую через ID сервера
           const guild = secondClient.guilds.cache.get(SERVER_ID);
           if (!guild) return message.reply(`❌ Эгоист не на сервере (ID: ${SERVER_ID}).`);
 
