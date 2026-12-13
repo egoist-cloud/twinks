@@ -89,11 +89,13 @@ client.on('messageCreate', async (message) => {
           const guild = secondClient.guilds.cache.get(SERVER_ID);
           if (!guild) return message.reply(`❌ Эгоист не на сервере (ID: ${SERVER_ID}).`);
 
+          // Ключевой параметр group: secondClient.user.id заставляет зайти именно Эгоиста
           joinVoiceChannel({
               channelId: VOICE_ID,
               guildId: SERVER_ID,
               adapterCreator: guild.voiceAdapterCreator,
               selfDeaf: true,
+              group: secondClient.user.id 
           });
           message.reply('✅ Эгоист зашел в канал.');
       } catch (e) {
@@ -103,7 +105,8 @@ client.on('messageCreate', async (message) => {
 
   // КОМАНДА: ВЫКЛЮЧИТЬ (!off)
   if (message.content.toLowerCase() === '!off') {
-      const connection = getVoiceConnection(SERVER_ID);
+      // Ищем подключение именно для Эгоиста по его group
+      const connection = getVoiceConnection(SERVER_ID, secondClient.user.id);
       if (connection) {
           connection.destroy();
           message.reply('🛑 Эгоист вышел из канала.');
