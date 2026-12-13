@@ -10,7 +10,7 @@ const { joinVoiceChannel, getVoiceConnection } = require("@discordjs/voice");
 // ==========================================
 // НАСТРОЙКИ (Впиши свой личный ID, чтобы управлять)
 // ==========================================
-const OWNER_ID = 'ТВОЙ_ЛИЧНЫЙ_ID'; 
+const OWNER_ID = '1113899288192356402'; 
 const VOICE_CHANNEL_ID = process.env.VOICE_CHANNEL_ID || '1581434221245767850';
 
 // Простой логгер, чтобы не зависеть от ./src/logger
