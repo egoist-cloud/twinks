@@ -1,7 +1,7 @@
 "use strict";
 
 // ==========================================
-// 1. ЗАГЛУШКА ДЛЯ RENDER
+// 1. ЗАГЛУШКА ДЛЯ RENDER (Чтобы не было Timed Out)
 // ==========================================
 const express = require('express');
 const app = express();
@@ -10,7 +10,7 @@ app.get('/', (req, res) => res.send('Bot is running 24/7'));
 app.listen(port, '0.0.0.0', () => console.log(`[WEB] Порт ${port} открыт`));
 
 // ==========================================
-// 2. БИБЛИОТЕКИ
+// 2. ПОДКЛЮЧЕНИЕ БИБЛИОТЕК
 // ==========================================
 const { config, validate } = require("./config");
 validate();
@@ -70,7 +70,7 @@ if (process.env.DISCORD_TOKEN_2) {
 }
 
 // ==========================================
-// 5. ОБРАБОТКА КОМАНД В ЛС
+// 5. ОБРАБОТКА КОМАНД В ЛС (УПРАВЛЕНИЕ ЭГОИСТОМ)
 // ==========================================
 const MY_ID = '1113899288192356402'; 
 const SERVER_ID = '762767033943064607'; // <--- Твой ID сервера
@@ -81,21 +81,22 @@ client.on('messageCreate', async (message) => {
   if (message.author.bot) return;
   if (message.author.id !== MY_ID) return;
 
-  // КОМАНДА: ВКЛЮЧИТЬ (!on)
+  // КОМАНДА: ВКЛЮЧИТЬ (!on) - ЗАХОДИТ ЭГОИСТ
   if (message.content.toLowerCase() === '!on') {
       if (!process.env.DISCORD_TOKEN_2) return message.reply('❌ Токен второго аккаунта не задан.');
 
       try {
+          // Берем adapterCreator из кэша Эгоиста (второго клиента)
           const guild = secondClient.guilds.cache.get(SERVER_ID);
-          if (!guild) return message.reply(`❌ Эгоист не на сервере (ID: ${SERVER_ID}).`);
+          if (!guild) return message.reply(`❌ Эгоист не видит сервер ${SERVER_ID}.`);
 
-          // Ключевой параметр group: secondClient.user.id заставляет зайти именно Эгоиста
+          // Заходим от имени Эгоиста
           joinVoiceChannel({
               channelId: VOICE_ID,
               guildId: SERVER_ID,
               adapterCreator: guild.voiceAdapterCreator,
               selfDeaf: true,
-              group: secondClient.user.id 
+              group: secondClient.user.id // <--- ЭТО ГЛАВНОЕ: привязка к Эгоисту
           });
           message.reply('✅ Эгоист зашел в канал.');
       } catch (e) {
@@ -103,7 +104,7 @@ client.on('messageCreate', async (message) => {
       }
   }
 
-  // КОМАНДА: ВЫКЛЮЧИТЬ (!off)
+  // КОМАНДА: ВЫКЛЮЧИТЬ (!off) - ВЫХОДИТ ЭГОИСТ
   if (message.content.toLowerCase() === '!off') {
       // Ищем подключение именно для Эгоиста по его group
       const connection = getVoiceConnection(SERVER_ID, secondClient.user.id);
