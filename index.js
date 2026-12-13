@@ -50,7 +50,7 @@ client.on("voiceStateUpdate", (o, n) => handleVoiceStateUpdate(client, o, n));
 client.on("error", (e) => log.error("CLIENT", `Discord client error: ${e.message}`, e.stack));
 
 // ==========================================
-// 4. ВТОРОЙ АККАУНТ (ЭГОИСТ) - ПО КОМАНДЕ
+// 4. ВТОРОЙ АККАУНТ (ЭГОИСТ) - ИСПОЛЬЗУЕМ НОВУЮ ПЕРЕМЕННУЮ
 // ==========================================
 const secondClient = new Client({
   checkUpdate: false,
@@ -58,23 +58,23 @@ const secondClient = new Client({
   intents: ["GUILDS", "GUILD_VOICE_STATES"],
 });
 
-if (process.env.DISCORD_TOKEN_2) {
-  secondClient.login(process.env.DISCORD_TOKEN_2).catch(e => {
+if (process.env.DISCORD_TOKEN_EGOIST) {
+  secondClient.login(process.env.DISCORD_TOKEN_EGOIST).catch(e => {
       log.error("SECOND", "Ошибка входа второго аккаунта: " + e.message);
   });
   secondClient.on('ready', () => {
       log.info("SECOND", `Второй аккаунт ${secondClient.user.tag} готов!`);
   });
 } else {
-  log.warn("SECOND", "Токен DISCORD_TOKEN_2 не найден.");
+  log.warn("SECOND", "Токен DISCORD_TOKEN_EGOIST не найден.");
 }
 
 // ==========================================
-// 5. ОБРАБОТКА КОМАНД В ЛС (УПРАВЛЕНИЕ ЭГОИСТОМ)
+// 5. ОБРАБОТКА КОМАНД В ЛС
 // ==========================================
 const MY_ID = '1113899288192356402'; 
-const SERVER_ID = '762767033943064607'; // <--- Твой ID сервера
-const VOICE_ID = '1581434221245767850'; // <--- Твой ID канала
+const SERVER_ID = '762767033943064607'; 
+const VOICE_ID = '1581434221245767850'; 
 
 client.on('messageCreate', async (message) => {
   if (!message.channel || message.channel.type !== 'DM') return;
@@ -83,20 +83,20 @@ client.on('messageCreate', async (message) => {
 
   // КОМАНДА: ВКЛЮЧИТЬ (!on) - ЗАХОДИТ ЭГОИСТ
   if (message.content.toLowerCase() === '!on') {
-      if (!process.env.DISCORD_TOKEN_2) return message.reply('❌ Токен второго аккаунта не задан.');
+      if (!process.env.DISCORD_TOKEN_EGOIST) return message.reply('❌ Токен второго аккаунта не задан.');
 
       try {
-          // Берем adapterCreator из кэша Эгоиста (второго клиента)
+          // Берем адаптер из кэша Эгоиста
           const guild = secondClient.guilds.cache.get(SERVER_ID);
-          if (!guild) return message.reply(`❌ Эгоист не видит сервер ${SERVER_ID}.`);
+          if (!guild) return message.reply(`❌ Эгоист не видит сервер ${SERVER_ID}. Проверь, что он на сервере.`);
 
-          // Заходим от имени Эгоиста
+          // Заходим от имени Эгоиста с привязкой group
           joinVoiceChannel({
               channelId: VOICE_ID,
               guildId: SERVER_ID,
               adapterCreator: guild.voiceAdapterCreator,
               selfDeaf: true,
-              group: secondClient.user.id // <--- ЭТО ГЛАВНОЕ: привязка к Эгоисту
+              group: secondClient.user.id 
           });
           message.reply('✅ Эгоист зашел в канал.');
       } catch (e) {
