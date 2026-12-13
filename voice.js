@@ -1,12 +1,10 @@
 "use strict";
 
 const { joinVoiceChannel, getVoiceConnection, VoiceConnectionStatus, VoiceConnectionDisconnectReason } = require("@discordjs/voice");
-const { getLogger } = require("./logger");
+const { createLogger } = require("./logger");
 const { config }    = require("./config");
 
-const log = getLogger();
-
-// ─── State ───────────────────────────────────────────────────────────────────
+const log = createLogger();
 
 let currentVC      = config.voiceChannelId;
 let currentGuildId = null;
@@ -17,20 +15,15 @@ let lastJoinTime   = null;
 let selfMute       = config.voiceSelfMute;
 let selfDeaf       = config.voiceSelfDeaf;
 
-// Kombinasi state alami seperti client Discord (deafen selalu disertai mute)
 const VOICE_STATES = [
   { label: "Aktif (Unmute & Undeaf)", selfMute: false, selfDeaf: false },
   { label: "Mute",                    selfMute: true,  selfDeaf: false },
   { label: "Deafen & Mute",           selfMute: true,  selfDeaf: true  },
 ];
 
-// ─── Getters ─────────────────────────────────────────────────────────────────
-
 function getState() {
   return { currentVC, currentGuildId, reconnCount, lastJoinTime, selfMute, selfDeaf, isReconnecting: reconnTimer !== null };
 }
-
-// ─── Join Voice Channel ──────────────────────────────────────────────────────
 
 async function joinVC(client, channelId) {
   try {
@@ -54,7 +47,6 @@ async function joinVC(client, channelId) {
       selfDeaf,
     });
 
-    // Attach listeners setiap kali join (menggantikan listener lama jika ada)
     currentVC      = channelId;
     currentGuildId = ch.guild.id;
     lastJoinTime   = new Date();
@@ -71,8 +63,6 @@ async function joinVC(client, channelId) {
   }
 }
 
-// ─── Connection Event Listeners ──────────────────────────────────────────────
-
 const DISCONNECT_REASON_LABEL = {
   [VoiceConnectionDisconnectReason.WebSocketClose]:    "WebSocket ditutup oleh Discord",
   [VoiceConnectionDisconnectReason.AdapterUnavailable]:"Adapter tidak tersedia (server Discord error)",
@@ -81,7 +71,6 @@ const DISCONNECT_REASON_LABEL = {
 };
 
 function _attachConnectionListeners(client, conn, ch) {
-  // Hindari duplikasi listener
   conn.removeAllListeners(VoiceConnectionStatus.Disconnected);
   conn.removeAllListeners(VoiceConnectionStatus.Destroyed);
   conn.removeAllListeners(VoiceConnectionStatus.Ready);
@@ -102,7 +91,6 @@ function _attachConnectionListeners(client, conn, ch) {
     log.warn("VOICE", `Channel: #${ch.name} | Server: ${ch.guild.name}`);
 
     if (reason === VoiceConnectionDisconnectReason.WebSocketClose && closeCode === 4014) {
-      // Kode 4014 = dikick dari channel / bot tidak punya izin
       log.warn("VOICE", "Disconnect karena dikick dari VC atau kehilangan izin. Tidak reconnect.");
       return;
     }
@@ -120,8 +108,6 @@ function _attachConnectionListeners(client, conn, ch) {
   }
 }
 
-// ─── Auto-Reconnect ─────────────────────────────────────────────────────────
-
 function scheduleReconnect(client) {
   if (!currentVC || reconnTimer) return;
 
@@ -135,8 +121,6 @@ function scheduleReconnect(client) {
     log.info("VOICE", `Reconnect result: ${result}`);
   }, config.reconnectDelay);
 }
-
-// ─── Random Human-like Voice State ───────────────────────────────────────────
 
 function clearRandomStateTimer() {
   if (randomTimer) {
@@ -222,8 +206,6 @@ function scheduleRandomState() {
   }, delayMs);
 }
 
-// ─── Voice State Update Handler ──────────────────────────────────────────────
-
 function handleVoiceStateUpdate(client, oldState, newState) {
   if (oldState.id !== client.user?.id) return;
 
@@ -247,8 +229,6 @@ function handleVoiceStateUpdate(client, oldState, newState) {
     scheduleRandomState();
   }
 }
-
-// ─── Cleanup ─────────────────────────────────────────────────────────────────
 
 function cleanup() {
   clearRandomStateTimer();
