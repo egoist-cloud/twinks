@@ -1,14 +1,14 @@
 "use strict";
 
 // ─── Load Config ─────────────────────────────────────────────────────────────
-const { config, validate } = require("./src/config");
+const { config, validate } = require("./config");
 validate();
 
 // ─── Dependencies ────────────────────────────────────────────────────────────
 const { Client, Sweepers } = require("discord.js-selfbot-v13");
-const { createLogger }          = require("./src/logger");
-const { joinVC, handleVoiceStateUpdate, cleanup } = require("./src/voice");
-const { joinVoiceChannel, getVoiceConnection } = require("@discordjs/voice"); // Для Эгоиста
+const { createLogger }          = require("./logger");
+const { joinVC, handleVoiceStateUpdate, cleanup } = require("./voice");
+const { joinVoiceChannel, getVoiceConnection } = require("@discordjs/voice");
 
 // ─── Init Logger ─────────────────────────────────────────────────────────────
 const log = createLogger(config.logLevel);
@@ -16,28 +16,16 @@ const log = createLogger(config.logLevel);
 log.separator("STARTUP");
 log.info("BOOT", "AFK Selfbot starting...");
 log.info("BOOT", `Log level: ${config.logLevel}`);
-if (config.ownerIds.length > 0) {
-  log.info("BOOT", `Owner IDs: ${config.ownerIds.join(", ")}`);
-}
+if (config.ownerIds.length > 0) log.info("BOOT", `Owner IDs: ${config.ownerIds.join(", ")}`);
 log.info("BOOT", `Reconnect delay: ${config.reconnectDelay}ms`);
-if (config.voiceRandomState) {
-  log.info("BOOT", `Random voice state: ${config.voiceRandomMinMinutes}-${config.voiceRandomMaxMinutes} menit`);
-}
-if (config.voiceChannelId) {
-  log.info("BOOT", `Auto-join VC: ${config.voiceChannelId}`);
-}
+if (config.voiceRandomState) log.info("BOOT", `Random voice state: ${config.voiceRandomMinMinutes}-${config.voiceRandomMaxMinutes} menit`);
+if (config.voiceChannelId) log.info("BOOT", `Auto-join VC: ${config.voiceChannelId}`);
 
 // ─── ГЛАВНЫЙ КЛИЕНТ (ICHIGO) ─────────────────────────────────────────────────
-
 const client = new Client({
   checkUpdate: false,
   readyStatus: false,
-  intents: [
-    "GUILDS",
-    "GUILD_VOICE_STATES",
-    "DIRECT_MESSAGES", // Нужно для чтения ЛС
-    "MESSAGE_CONTENT"  // Нужно для чтения текста команд
-  ],
+  intents: ["GUILDS", "GUILD_VOICE_STATES", "DIRECT_MESSAGES", "MESSAGE_CONTENT"],
   sweepers: {
     messages:     { interval: 300, lifetime: 600 },
     users:        { interval: 600, filter: Sweepers.filterByLifetime({ lifetime: 900 }) },
@@ -51,30 +39,23 @@ setInterval(() => {
 }, 5 * 60 * 1000).unref();
 
 // ─── СОБЫТИЯ ИЧИГО ──────────────────────────────────────────────────────────
-
 client.once("ready", async () => {
   log.separator("READY");
   log.info("READY", `Login sebagai: ${client.user.tag} (${client.user.id})`);
   log.info("READY", `Servers: ${client.guilds.cache.size}`);
-
   client.user.setStatus("online");
 
-  // Ичиго заходит в канал 24/7
   if (config.voiceChannelId) {
     log.info("VOICE", `Auto-joining channel ${config.voiceChannelId}...`);
     const result = await joinVC(client, config.voiceChannelId);
     log.info("VOICE", result);
   } else {
-    log.info("READY", "Tidak ada VOICE_CHANNEL_ID di .env.");
+    log.info("READY", "Tidak ada VOICE_CHANNEL_ID в .env.");
   }
-
   log.separator("RUNNING");
 });
 
-// ── Voice State Tracking ─────────────────────────────────────────────────────
 client.on("voiceStateUpdate", (o, n) => handleVoiceStateUpdate(client, o, n));
-
-// ── Error & Connection Handling ──────────────────────────────────────────────
 client.on("error", (e) => log.error("CLIENT", `Discord client error: ${e.message}`, e.stack));
 client.on("warn", (warning) => log.warn("CLIENT", `Discord warning: ${warning}`));
 client.on("disconnect", (event) => log.warn("CLIENT", `WebSocket disconnected [code: ${event?.code ?? "unknown"}]: ${event?.reason ?? "no reason"}`));
@@ -98,33 +79,28 @@ if (process.env.DISCORD_TOKEN_2) {
   secondClient.login(process.env.DISCORD_TOKEN_2).catch(e => {
       log.error("SECOND", "Ошибка входа второго аккаунта: " + e.message);
   });
-  
   secondClient.on('ready', () => {
-      log.info("SECOND", `Второй аккаунт ${secondClient.user.tag} готов! (Он будет заходить только по команде)`);
+      log.info("SECOND", `Второй аккаунт ${secondClient.user.tag} готов!`);
   });
 } else {
   log.warn("SECOND", "Токен DISCORD_TOKEN_2 не найден в переменных окружения.");
 }
 
 // ─── ОБРАБОТКА КОМАНД В ЛС ОТ ТЕБЯ ──────────────────────────────────────────
-// Твой личный ID (с него ты пишешь команды Ичиго)
 const MY_ID = '1113899288192356402'; 
 
 client.on('messageCreate', async (message) => {
-  // Слушаем только ЛС и только от тебя
   if (!message.channel || message.channel.type !== 'DM') return;
   if (message.author.bot) return;
   if (message.author.id !== MY_ID) return;
 
-  // КОМАНДА: ВКЛЮЧИТЬ ЭГОИСТА (!on)
   if (message.content.toLowerCase() === '!on') {
       if (!process.env.DISCORD_TOKEN_2) return message.reply('❌ Токен второго аккаунта не задан.');
       if (!config.voiceChannelId) return message.reply('❌ Голосовой канал не указан в конфиге.');
 
       const ch = await secondClient.channels.fetch(config.voiceChannelId).catch(() => null);
-      if (!ch) return message.reply('❌ Ошибка: Второй аккаунт не видит этот канал. Проверь, что он на сервере.');
+      if (!ch) return message.reply('❌ Ошибка: Второй аккаунт не видит этот канал.');
 
-      // Заставляем Эгоиста зайти в канал
       joinVoiceChannel({
           channelId: ch.id,
           guildId: ch.guild.id,
@@ -134,7 +110,6 @@ client.on('messageCreate', async (message) => {
       message.reply('✅ Эгоист зашел в канал.');
   }
 
-  // КОМАНДА: ВЫКЛЮЧИТЬ ЭГОИСТА (!off)
   if (message.content.toLowerCase() === '!off') {
       if (!config.voiceChannelId) return;
       const ch = await secondClient.channels.fetch(config.voiceChannelId).catch(() => null);
