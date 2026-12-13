@@ -1,7 +1,7 @@
 "use strict";
 
 // ==========================================
-// 1. ЗАГЛУШКА ДЛЯ RENDER (чтобы не было Timed Out)
+// 1. ЗАГЛУШКА ДЛЯ RENDER
 // ==========================================
 const express = require('express');
 const app = express();
@@ -10,7 +10,7 @@ app.get('/', (req, res) => res.send('Bot is running 24/7'));
 app.listen(port, '0.0.0.0', () => console.log(`[WEB] Порт ${port} открыт`));
 
 // ==========================================
-// 2. ПОДКЛЮЧЕНИЕ БИБЛИОТЕК
+// 2. БИБЛИОТЕКИ
 // ==========================================
 const { config, validate } = require("./config");
 validate();
@@ -70,11 +70,13 @@ if (process.env.DISCORD_TOKEN_2) {
 }
 
 // ==========================================
-// 5. ОБРАБОТКА КОМАНД В ЛС (ОТ ТЕБЯ)
+// 5. ОБРАБОТКА КОМАНД В ЛС
 // ==========================================
 const MY_ID = '1113899288192356402'; 
+const SERVER_ID = 'ID_СЕРВЕРА'; // <--- ЗАМЕНИ НА ID СЕРВЕРА (cs2red.ru)
+const VOICE_ID = '1581434221245767850';
 
-client.on('messageCreate', async (message) => { // ВАЖНО: здесь есть async
+client.on('messageCreate', async (message) => {
   if (!message.channel || message.channel.type !== 'DM') return;
   if (message.author.bot) return;
   if (message.author.id !== MY_ID) return;
@@ -82,41 +84,32 @@ client.on('messageCreate', async (message) => { // ВАЖНО: здесь ест
   // КОМАНДА: ВКЛЮЧИТЬ (!on)
   if (message.content.toLowerCase() === '!on') {
       if (!process.env.DISCORD_TOKEN_2) return message.reply('❌ Токен второго аккаунта не задан.');
-      if (!config.voiceChannelId) return message.reply('❌ Голосовой канал не указан.');
 
-      // Проверка: если Эгоист уже сидит в канале
-      const guildId = secondClient.guilds.cache.first()?.id;
-      if (guildId) {
-          const existingConnection = getVoiceConnection(guildId);
-          if (existingConnection) {
-              return message.reply('ℹ️ Эгоист уже находится в канале.');
-          }
+      try {
+          // Пытаемся зайти напрямую через ID сервера
+          const guild = secondClient.guilds.cache.get(SERVER_ID);
+          if (!guild) return message.reply(`❌ Эгоист не на сервере (ID: ${SERVER_ID}).`);
+
+          joinVoiceChannel({
+              channelId: VOICE_ID,
+              guildId: SERVER_ID,
+              adapterCreator: guild.voiceAdapterCreator,
+              selfDeaf: true,
+          });
+          message.reply('✅ Эгоист зашел в канал.');
+      } catch (e) {
+          message.reply('❌ Ошибка при входе: ' + e.message);
       }
-
-      const ch = await secondClient.channels.fetch(config.voiceChannelId).catch(() => null);
-      if (!ch) return message.reply('❌ Ошибка: Эгоист не видит этот канал. Проверь, что он на сервере.');
-
-      joinVoiceChannel({
-          channelId: ch.id,
-          guildId: ch.guild.id,
-          adapterCreator: ch.guild.voiceAdapterCreator,
-          selfDeaf: true,
-      });
-      message.reply('✅ Эгоист зашел в канал.');
   }
 
   // КОМАНДА: ВЫКЛЮЧИТЬ (!off)
   if (message.content.toLowerCase() === '!off') {
-      if (!config.voiceChannelId) return;
-      const ch = await secondClient.channels.fetch(config.voiceChannelId).catch(() => null);
-      if (ch) {
-          const connection = getVoiceConnection(ch.guild.id);
-          if (connection) {
-              connection.destroy();
-              message.reply('🛑 Эгоист вышел из канала.');
-          } else {
-              message.reply('ℹ️ Эгоист и так не в канале.');
-          }
+      const connection = getVoiceConnection(SERVER_ID);
+      if (connection) {
+          connection.destroy();
+          message.reply('🛑 Эгоист вышел из канала.');
+      } else {
+          message.reply('ℹ️ Эгоист и так не в канале.');
       }
   }
 });
