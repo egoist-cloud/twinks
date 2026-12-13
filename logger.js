@@ -1,164 +1,64 @@
 "use strict";
 
-const fs   = require("fs");
+const fs = require("fs");
 const path = require("path");
 
-// ─── Log Levels ──────────────────────────────────────────────────────────────
-
-const LEVELS = { DEBUG: 0, INFO: 1, WARN: 2, ERROR: 3 };
-
-const LEVEL_STYLE = {
-  DEBUG: { emoji: "🔍", color: "\x1b[90m" },   // gray
-  INFO:  { emoji: "ℹ️ ", color: "\x1b[36m" },   // cyan
-  WARN:  { emoji: "⚠️ ", color: "\x1b[33m" },   // yellow
-  ERROR: { emoji: "❌", color: "\x1b[31m" },    // red
+const LOG_LEVELS = { DEBUG: 0, INFO: 1, WARN: 2, ERROR: 3 };
+const levelColors = {
+  DEBUG: "\x1b[36m", INFO: "\x1b[32m", WARN: "\x1b[33m", ERROR: "\x1b[31m",
 };
+const reset = "\x1b[0m";
 
-const RESET = "\x1b[0m";
-const DIM   = "\x1b[2m";
+let currentLogLevel = "INFO";
+let logStream = null;
 
-// ─── Log Directory ───────────────────────────────────────────────────────────
+function getDateString() {
+  const d = new Date();
+  const yyyy = d.getFullYear();
+  const mm = String(d.getMonth() + 1).padStart(2, "0");
+  const dd = String(d.getDate()).padStart(2, "0");
+  return `${yyyy}-${mm}-${dd}`;
+}
 
-const LOG_DIR = path.resolve(__dirname, "..", "logs");
-
-function ensureLogDir() {
-  if (!fs.existsSync(LOG_DIR)) {
-    fs.mkdirSync(LOG_DIR, { recursive: true });
+function initLogFile() {
+  if (!logStream) {
+    const logsDir = path.join(__dirname, "logs");
+    if (!fs.existsSync(logsDir)) fs.mkdirSync(logsDir, { recursive: true });
+    const filePath = path.join(logsDir, `bot-${getDateString()}.log`);
+    logStream = fs.createWriteStream(filePath, { flags: "a" });
   }
 }
 
-// ─── Formatting ──────────────────────────────────────────────────────────────
+function createLogger(level = "INFO") {
+  currentLogLevel = level.toUpperCase();
+  initLogFile();
 
-function timestamp() {
-  const now = new Date();
-  const y   = now.getFullYear();
-  const mo  = String(now.getMonth() + 1).padStart(2, "0");
-  const d   = String(now.getDate()).padStart(2, "0");
-  const h   = String(now.getHours()).padStart(2, "0");
-  const mi  = String(now.getMinutes()).padStart(2, "0");
-  const s   = String(now.getSeconds()).padStart(2, "0");
-  return `${y}-${mo}-${d} ${h}:${mi}:${s}`;
-}
+  function log(levelName, tag, message) {
+    const numericLevel = LOG_LEVELS[levelName] ?? 99;
+    const configuredLevel = LOG_LEVELS[currentLogLevel] ?? 0;
+    if (numericLevel < configuredLevel) return;
 
-function dateStamp() {
-  const now = new Date();
-  const y   = now.getFullYear();
-  const mo  = String(now.getMonth() + 1).padStart(2, "0");
-  const d   = String(now.getDate()).padStart(2, "0");
-  return `${y}-${mo}-${d}`;
-}
-
-// ─── Logger Class ────────────────────────────────────────────────────────────
-
-class Logger {
-  constructor(minLevel = "INFO") {
-    this.minLevel = LEVELS[minLevel] ?? LEVELS.INFO;
-    this._currentDate = null;
-    this._stream = null;
-    ensureLogDir();
-  }
-
-  /** Update minimum log level at runtime */
-  setLevel(level) {
-    const upper = level.toUpperCase();
-    if (LEVELS[upper] !== undefined) {
-      this.minLevel = LEVELS[upper];
+    const now = new Date();
+    const timeStr = now.toTimeString().split(" ")[0];
+    const color = levelColors[levelName] || "";
+    const consoleMsg = `${color}${timeStr} ${levelName.padEnd(5)} [${tag}] ${message}${reset}`;
+    
+    console.log(consoleMsg);
+    
+    if (logStream) {
+      const fileMsg = `${timeStr} ${levelName.padEnd(5)} [${tag}] ${message}\n`;
+      logStream.write(fileMsg);
     }
   }
 
-  /** Get or rotate the write stream for today's log file */
-  _getStream() {
-    const today = dateStamp();
-    if (this._currentDate !== today) {
-      if (this._stream) {
-        this._stream.end();
-      }
-      this._currentDate = today;
-      const filePath = path.join(LOG_DIR, `bot-${today}.log`);
-      this._stream = fs.createWriteStream(filePath, { flags: "a" });
-    }
-    return this._stream;
-  }
-
-  /** Core log method */
-  _log(level, context, message, extra) {
-    if (LEVELS[level] < this.minLevel) return;
-
-    const ts    = timestamp();
-    const style = LEVEL_STYLE[level];
-    const ctx   = context ? `[${context}]` : "";
-
-    // Console output (colored)
-    const consoleLine = [
-      `${DIM}${ts}${RESET}`,
-      `${style.color}${style.emoji} ${level.padEnd(5)}${RESET}`,
-      ctx ? `${style.color}${ctx}${RESET}` : "",
-      message,
-    ].filter(Boolean).join(" ");
-
-    if (level === "ERROR") {
-      console.error(consoleLine);
-    } else if (level === "WARN") {
-      console.warn(consoleLine);
-    } else {
-      console.log(consoleLine);
-    }
-
-    // File output (plain text)
-    const fileLine = [ts, level.padEnd(5), ctx, message]
-      .filter(Boolean).join(" ");
-
-    try {
-      const stream = this._getStream();
-      stream.write(fileLine + "\n");
-
-      if (extra) {
-        const extraStr = typeof extra === "string"
-          ? extra
-          : JSON.stringify(extra, null, 2);
-        stream.write(`  └─ ${extraStr}\n`);
-      }
-    } catch {
-      // Jangan crash kalau write gagal
-    }
-  }
-
-  // ── Convenience methods ──────────────────────────────────────────────────
-
-  debug(context, message, extra) { this._log("DEBUG", context, message, extra); }
-  info(context, message, extra)  { this._log("INFO",  context, message, extra); }
-  warn(context, message, extra)  { this._log("WARN",  context, message, extra); }
-  error(context, message, extra) { this._log("ERROR", context, message, extra); }
-
-  /** Log a separator line for readability */
-  separator(label) {
-    const line = `${"─".repeat(20)} ${label} ${"─".repeat(20)}`;
-    this._log("INFO", null, line);
-  }
-
-  /** Close the file stream gracefully */
-  close() {
-    if (this._stream) {
-      this._stream.end();
-      this._stream = null;
-    }
-  }
+  return {
+    debug: (tag, msg) => log("DEBUG", tag, msg),
+    info: (tag, msg) => log("INFO", tag, msg),
+    warn: (tag, msg) => log("WARN", tag, msg),
+    error: (tag, msg) => log("ERROR", tag, msg),
+    separator: (title) => log("INFO", title, "═".repeat(40)),
+    close: () => { if (logStream) { logStream.end(); logStream = null; } },
+  };
 }
 
-// ─── Singleton Export ────────────────────────────────────────────────────────
-
-let instance = null;
-
-function createLogger(level) {
-  instance = new Logger(level);
-  return instance;
-}
-
-function getLogger() {
-  if (!instance) {
-    instance = new Logger("INFO");
-  }
-  return instance;
-}
-
-module.exports = { createLogger, getLogger };
+module.exports = { createLogger, LOG_LEVELS };
